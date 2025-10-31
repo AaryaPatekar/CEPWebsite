@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Local Climate Action — SDG13 Tracker</title>
+
+  <!-- Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://kit.fontawesome.com/a8d9f4f5b6.js" crossorigin="anonymous"></script>
+
+  <!-- Leaflet (map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --bg-1: #071225;
+      --bg-2: #072b2e;
+      --card: rgba(255,255,255,0.04);
+      --muted: #98b3b3;
+      --accent1: #06b6d4; /* teal */
+      --accent2: #16a34a; /* green */
+      --accent3: #f59e0b; /* amber */
+      --glass: rgba(255,255,255,0.03);
+      --glass-2: rgba(255,255,255,0.02);
+      color-scheme: dark;
+      font-family: 'Inter',system-ui,Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg-1),#08313a 60%);color:#e8fbf6}
+    a{color:inherit;text-decoration:none}
+    .container{max-width:1150px;margin:18px auto;padding:18px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:58px;height:58px;border-radius:12px;background:linear-gradient(135deg,var(--accent1),var(--accent2));display:grid;place-items:center;font-weight:800;color:#022;font-size:20px;box-shadow:0 8px 30px rgba(1,6,10,0.6)}
+    h1{margin:0;font-size:20px}
+    .lead{margin:0;color:var(--muted);font-size:13px}
+
+    /* Card */
+    .card{background:linear-gradient(180deg,var(--card),var(--glass));border-radius:14px;padding:14px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 6px 24px rgba(0,0,0,0.5)}
+    .muted{color:var(--muted)}
+
+    /* Layout and pages */
+    .pages{margin-top:14px}
+    .page{display:none}
+    .page.active{display:block}
+
+    /* Auth UI */
+    .auth-wrap{display:grid;grid-template-columns:1fr 420px;gap:18px;align-items:center;min-height:72vh}
+    .hero{padding:22px}
+    .hero h2{margin:0 0 8px;font-size:28px}
+    .hero .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .chip{background:var(--glass-2);padding:8px 12px;border-radius:999px;font-size:13px;color:var(--muted)}
+    form.auth{display:flex;flex-direction:column;gap:10px}
+    input[type=text],input[type=email],input[type=password],textarea,select{padding:12px;border-radius:10px;border:none;background:rgba(255,255,255,0.03);color:inherit}
+    button.btn{padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:700}
+    .btn-primary{background:linear-gradient(90deg,var(--accent2),var(--accent1));color:#042}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.05);color:var(--muted)}
+
+    /* Dashboard */
+    .grid{display:grid;grid-template-columns:320px 1fr;gap:18px}
+    nav.sidebar{height:calc(100vh - 140px);position:sticky;top:72px;padding:12px;overflow:auto}
+    .nav-item{display:flex;gap:12px;padding:12px;border-radius:10px;margin-bottom:8px;align-items:center;color:var(--muted);cursor:pointer}
+    .nav-item.active{background:linear-gradient(90deg, rgba(2,6,23,0.15), rgba(1,14,16,0.07));color:#e6f8f5}
+
+    /* Map */
+    #map{height:420px;border-radius:12px;overflow:hidden}
+
+    /* small cards */
+    .row{display:flex;gap:12px}
+    .small{flex:1;padding:12px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.015),transparent)}
+    .post{padding:12px;border-radius:10px;background:rgba(255,255,255,0.02);margin-bottom:10px}
+    .resource{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:10px}
+
+    /* Results page */
+    .results-grid{display:grid;grid-template-columns:1fr 420px;gap:18px}
+    .stat-big{font-size:36px;font-weight:800;color:var(--accent2)}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+
+    /* Responsive */
+    @media (max-width:900px){
+      .auth-wrap{grid-template-columns:1fr}
+      .grid{grid-template-columns:1fr}
+      .results-grid{grid-template-columns:1fr}
+      nav.sidebar{position:relative;height:auto}
+    }
+
+    /* small animations */
+    .pulse{animation:pulse 2s infinite}
+    @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.02)}100%{transform:scale(1)}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo"><i class="fa-solid fa-leaf"></i></div>
+        <div>
+          <h1>Local Climate Action</h1>
+          <p class="lead">Report actions • Join pledges • Track community results (SDG 13)</p>
+        </div>
+      </div>
+      <div id="top-controls"></div>
+    </header>
+
+    <main class="pages">
+      <!-- AUTH PAGE -->
+      <section id="page-auth" class="page active card">
+        <div class="auth-wrap">
+          <div class="hero">
+            <h2>Make your neighbourhood greener</h2>
+            <p class="muted">Log simple climate-friendly actions, join local pledges, and inspire neighbours.</p>
+
+            <div class="chips" style="margin-top:14px">
+              <div class="chip"><i class="fa-solid fa-map-location-dot"></i> Map reporting</div>
+              <div class="chip"><i class="fa-solid fa-solar-panel"></i> Energy tips</div>
+              <div class="chip"><i class="fa-solid fa-seedling"></i> Plant trees</div>
+              <div class="chip"><i class="fa-solid fa-hand-holding-heart"></i> Community pledges</div>
+            </div>
+
+            <div style="display:flex;gap:12px;margin-top:18px">
+              <div class="card small" style="width:200px">
+                <div style="font-size:12px;color:var(--muted)">Community score</div>
+                <div class="stat-big" id="home-score">0</div>
+                <div style="color:var(--muted);font-size:13px">Actions logged</div>
+              </div>
+              <div class="card small" style="width:260px">
+                <div style="font-size:12px;color:var(--muted)">Pledges</div>
+                <div class="stat-big" id="home-pledges">0</div>
+                <div style="color:var(--muted);font-size:13px">Members joined</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <h3 style="margin-top:0">Create account</h3>
+              <form id="form-signup" class="auth">
+                <input id="su-name" type="text" placeholder="Full name" required />
+                <input id="su-email" type="email" placeholder="Email" required />
+                <input id="su-password" type="password" placeholder="Password" required />
+                <div style="display:flex;gap:8px">
+                  <button class="btn btn-primary" type="submit">Sign up</button>
+                  <button id="go-login" type="button" class="btn btn-ghost">Already have account</button>
+                </div>
+              </form>
+
+              <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+
+              <h3 style="margin:0 0 8px">Quick login</h3>
+              <form id="form-login" class="auth">
+                <input id="li-email" type="email" placeholder="Email" required />
+                <input id="li-password" type="password" placeholder="Password" required />
+                <div style="display:flex;gap:8px">
+                  <button class="btn btn-primary" type="submit">Login</button>
+                  <button id="demo-login" type="button" class="btn btn-ghost">Demo</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DASHBOARD -->
+      <section id="page-dashboard" class="page">
+        <div class="grid">
+          <nav class="sidebar card">
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+              <div id="avatar" style="width:48px;height:48px;border-radius:10px;background:linear-gradient(90deg,var(--accent3),var(--accent1));display:grid;place-items:center;color:#022;font-weight:700">A</div>
+              <div>
+                <div id="user-name">User</div>
+                <div id="user-email" class="muted" style="font-size:13px">email</div>
+              </div>
+            </div>
+
+            <div class="nav-item active" data-view="view-map"><i class="fa-solid fa-map-location-dot" style="width:18px"></i> Map</div>
+            <div class="nav-item" data-view="view-forum"><i class="fa-solid fa-comments" style="width:18px"></i> Forum</div>
+            <div class="nav-item" data-view="view-resources"><i class="fa-solid fa-book-open" style="width:18px"></i> Resources</div>
+            <div class="nav-item" data-view="view-pledges"><i class="fa-solid fa-hand-holding-heart" style="width:18px"></i> Pledges</div>
+            <div class="nav-item" data-view="view-events"><i class="fa-solid fa-calendar-days" style="width:18px"></i> Events</div>
+            <div class="nav-item" data-view="view-results"><i class="fa-solid fa-chart-simple" style="width:18px"></i> Results</div>
+
+            <div style="margin-top:18px">
+              <button id="add-action" class="btn btn-primary" style="width:100%">+ Add action</button>
+              <button id="logout" class="btn btn-ghost" style="width:100%;margin-top:8px">Logout</button>
+            </div>
+
+            <div style="margin-top:14px;color:var(--muted);font-size:13px">
+              <strong>Neighbourhood score</strong>
+              <div style="margin-top:8px" class="pledge-bar" id="pledge-bar" title="Community progress">
+                <div id="pledge-fill" style="height:12px;border-radius:8px;background:linear-gradient(90deg,var(--accent2),var(--accent1));width:0%;transition:width 800ms"></div>
+              </div>
+              <div style="margin-top:8px" id="score-label">0 actions</div>
+            </div>
+          </nav>
+
+          <div>
+            <!-- Map view -->
+            <div id="view-map" class="card view active">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h3 style="margin:0">Active actions map</h3>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <select id="filter-action" style="padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);border:none;color:inherit">
+                    <option value="all">All actions</option>
+                    <option value="transport">Alternative transport</option>
+                    <option value="energy">Energy saving</option>
+                    <option value="trees">Tree planting</option>
+                    <option value="waste">Waste reduction</option>
+                  </select>
+                  <button id="center-me" class="btn btn-ghost" title="Center to my location"><i class="fa-solid fa-location-crosshairs"></i></button>
+                </div>
+              </div>
+
+              <div id="map"></div>
+
+              <div style="margin-top:12px;display:flex;gap:12px">
+                <div class="card small" style="flex:1">
+                  <h4 style="margin:0">Actions nearby</h4>
+                  <div id="nearby-list" style="margin-top:8px;color:var(--muted)">No actions yet</div>
+                </div>
+                <div class="card small" style="width:260px">
+                  <h4 style="margin:0">Quick stats</h4>
+                  <p style="margin:8px 0 0;color:var(--muted)"><strong id="stat-count">0</strong> total actions</p>
+                  <p style="margin:6px 0 0;color:var(--muted)"><strong id="stat-pledges">0</strong> pledges</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Forum view -->
+            <div id="view-forum" class="card view" style="display:none;margin-top:18px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h3 style="margin:0">Community forum</h3>
+                <button id="new-post-btn" class="btn btn-primary">New post</button>
+              </div>
+              <div id="posts"></div>
+              <div id="new-post-area" style="display:none;margin-top:12px">
+                <input id="post-title" placeholder="Title" style="width:100%;padding:10px;border-radius:8px;border:none;background:rgba(255,255,255,0.02)" />
+                <textarea id="post-body" placeholder="Share something..." style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:none;background:rgba(255,255,255,0.02)" rows="4"></textarea>
+                <div style="display:flex;gap:8px;margin-top:8px">
+                  <button id="publish-post" class="btn btn-primary">Publish</button>
+                  <button id="cancel-post" class="btn btn-ghost">Cancel</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Resources view -->
+            <div id="view-resources" class="card view" style="display:none;margin-top:18px">
+              <h3 style="margin:0 0 10px">Resource library</h3>
+              <div id="resources-list"></div>
+            </div>
+
+            <!-- Pledges view -->
+            <div id="view-pledges" class="card view" style="display:none;margin-top:18px">
+              <h3 style="margin:0 0 10px">Pledges</h3>
+              <p class="muted">Take a pledge and add your name to the community count.</p>
+              <div style="display:flex;gap:8px;margin-top:12px">
+                <button id="pledge-transport" class="btn btn-primary">Pledge alternative transport</button>
+                <button id="pledge-energy" class="btn btn-primary">Pledge energy saving</button>
+                <button id="pledge-trees" class="btn btn-primary">Pledge tree planting</button>
+              </div>
+              <div style="margin-top:12px">Total pledges: <strong id="pledge-count">0</strong></div>
+            </div>
+
+            <!-- Events view -->
+            <div id="view-events" class="card view" style="display:none;margin-top:18px">
+              <h3 style="margin:0 0 10px">Local events</h3>
+              <div id="events-list"></div>
+            </div>
+
+            <!-- Results view -->
+            <div id="view-results" class="card view" style="display:none;margin-top:18px">
+              <h3 style="margin:0 0 10px">Community results</h3>
+              <div class="results-grid">
+                <div>
+                  <div style="display:flex;gap:12px">
+                    <div class="card small" style="flex:1">
+                      <div class="muted">Total actions</div>
+                      <div id="res-actions" class="stat-big">0</div>
+                    </div>
+                    <div class="card small" style="flex:1">
+                      <div class="muted">Unique contributors</div>
+                      <div id="res-users" class="stat-big">0</div>
+                    </div>
+                  </div>
+
+                  <div style="margin-top:12px" class="card">
+                    <canvas id="chart-actions" height="200"></canvas>
+                  </div>
+
+                  <div style="margin-top:12px" class="card">
+                    <h4 style="margin:0 0 8px">Printable summary</h4>
+                    <div id="print-summary" class="muted" style="font-size:14px"></div>
+                    <div style="margin-top:8px"><button id="print-btn" class="btn btn-ghost">Print / Save as PDF</button></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="card">
+                    <h4 style="margin:0 0 8px">Top actions</h4>
+                    <div id="top-actions" class="muted"></div>
+                  </div>
+
+                  <div class="card" style="margin-top:12px">
+                    <h4 style="margin:0 0 8px">Pledge breakdown</h4>
+                    <div id="pledge-breakdown" class="muted"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <footer>Built for SDG 13 • Local Climate Action Tracker</footer>
+      </section>
+    </main>
+  </div>
+
+<script>
+/* ---------------------------
+  Single-file SDG13 Tracker
+  - Auth (localStorage)
+  - Map reporting (Leaflet)
+  - Forum, Resources, Events, Pledges
+  - Results (Chart.js)
+  --------------------------- */
+
+/* ------------------ Utilities ------------------ */
+const qs = s => document.querySelector(s);
+const qsa = s => document.querySelectorAll(s);
+const now = () => Date.now();
+const STORAGE = {
+  users: 'sdg_users',
+  session: 'sdg_session',
+  actions: 'sdg_actions',
+  posts: 'sdg_posts',
+  pledges: 'sdg_pledges',
+  resources: 'sdg_resources',
+  events: 'sdg_events'
+};
+function load(key, fallback){ try { const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; } catch(e){return fallback} }
+function save(key, data){ localStorage.setItem(key, JSON.stringify(data)); }
+function uid(prefix='id'){ return prefix + '_' + Math.floor(Math.random()*1e9).toString(36) + '_' + Date.now().toString(36); }
+function escapeHtml(s){ return String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+
+/* ------------------ Initial data ------------------ */
+let users = load(STORAGE.users, []);
+let session = load(STORAGE.session, null);
+let actions = load(STORAGE.actions, []);
+let posts = load(STORAGE.posts, []);
+let pledges = load(STORAGE.pledges, []);
+let resources = load(STORAGE.resources, [
+  {id:uid('res'), title:'Top 10 ways to save energy at home', desc:'LEDs, unplug devices, efficient appliances, monitoring.'},
+  {id:uid('res'), title:'How to plant a street tree', desc:'Pick native species, dig correctly, water regularly first year.'},
+  {id:uid('res'), title:'Alternatives to single-occupancy driving', desc:'Public transit, cycling, walking, carpool.'}
+]);
+let events = load(STORAGE.events, [
+  {id:uid('ev'), title:'Neighbourhood tree-planting', date:'2025-11-08', place:'Central Park', desc:'Join volunteers to plant native saplings.'},
+  {id:uid('ev2'), title:'Energy efficiency workshop', date:'2025-12-02', place:'Community Hall', desc:'Home retrofits and tips.'}
+]);
+
+/* ------------------ SPA Routing & UI init ------------------ */
+function showPage(id){
+  qsa('.page').forEach(p => p.classList.remove('active'));
+  const el = qs('#' + id);
+  if(el) el.classList.add('active');
+  // on entering dashboard, ensure map invalidates
+  if(id === 'page-dashboard'){ setTimeout(()=>{ if(map) map.invalidateSize(); }, 300); renderDashboard(); }
+}
+function navigateToHash(){
+  const hash = location.hash.replace('#','');
+  if(!hash || hash === 'auth') { showPage('page-auth'); return; }
+  if(hash === 'dashboard') { showPage('page-dashboard'); return; }
+  showPage('page-auth');
+}
+window.addEventListener('hashchange', navigateToHash);
+navigateToHash();
+
+/* ------------------ Top controls (login state) ------------------ */
+function renderTopControls(){
+  const top = qs('#top-controls'); top.innerHTML = '';
+  if(session){
+    const btns = document.createElement('div'); btns.style.display='flex'; btns.style.gap='8px'; btns.style.alignItems='center';
+    const profile = document.createElement('div'); profile.style.color='var(--muted)'; profile.style.fontSize='13px';
+    profile.textContent = 'Hi, ' + session.name.split(' ')[0];
+    const goto = document.createElement('button'); goto.className='btn btn-ghost'; goto.textContent='Dashboard';
+    goto.onclick = () => { location.hash = 'dashboard'; }
+    btns.appendChild(profile); btns.appendChild(goto);
+    top.appendChild(btns);
+  } else {
+    const btn = document.createElement('button'); btn.className='btn btn-ghost'; btn.textContent='Login / Sign up';
+    btn.onclick = () => { location.hash = 'auth'; }
+    top.appendChild(btn);
+  }
+}
+renderTopControls();
+
+/* ------------------ Auth flows ------------------ */
+qs('#form-signup').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = qs('#su-name').value.trim();
+  const email = qs('#su-email').value.trim().toLowerCase();
+  const pw = qs('#su-password').value;
+  if(!name || !email || !pw) return alert('Please fill all fields');
+  if(users.find(u => u.email === email)) return alert('Account with this email exists');
+  const user = {id: uid('u'), name, email, password: pw, created: now()};
+  users.push(user); save(STORAGE.users, users);
+  session = {id: user.id, name: user.name, email: user.email}; save(STORAGE.session, session);
+  qs('#su-name').value=''; qs('#su-email').value=''; qs('#su-password').value='';
+  renderTopControls(); location.hash = 'dashboard';
+});
+
+qs('#form-login').addEventListener('submit', e => {
+  e.preventDefault();
+  const email = qs('#li-email').value.trim().toLowerCase();
+  const pw = qs('#li-password').value;
+  const user = users.find(u => u.email === email && u.password === pw);
+  if(!user) return alert('Invalid credentials');
+  session = {id: user.id, name: user.name, email: user.email}; save(STORAGE.session, session);
+  qs('#li-email').value=''; qs('#li-password').value='';
+  renderTopControls(); location.hash = 'dashboard';
+});
+
+qs('#go-login').addEventListener('click', ()=>{ qs('#li-email').focus(); });
+qs('#demo-login').addEventListener('click', ()=> {
+  let demo = users.find(u => u.email === 'demo@community.local');
+  if(!demo){ demo = {id:uid('u'), name:'Demo User', email:'demo@community.local', password:'demo'}; users.push(demo); save(STORAGE.users, users); }
+  session = {id: demo.id, name: demo.name, email: demo.email}; save(STORAGE.session, session);
+  renderTopControls(); location.hash = 'dashboard';
+});
+qs('#logout').addEventListener('click', ()=> {
+  session = null; save(STORAGE.session, null); renderTopControls(); location.hash = 'auth';
+});
+
+/* ------------------ Dashboard render ------------------ */
+function renderDashboard(){
+  if(!session) { location.hash = 'auth'; return; }
+  qs('#user-name').textContent = session.name;
+  qs('#user-email').textContent = session.email;
+  qs('#avatar').textContent = session.name.split(' ')[0].charAt(0).toUpperCase();
+  // update stats
+  qs('#stat-count').textContent = actions.length;
+  qs('#stat-pledges').textContent = pledges.length;
+  qs('#home-score').textContent = actions.length;
+  qs('#home-pledges').textContent = pledges.length;
+  const pct = Math.min(100, actions.length * 2);
+  qs('#pledge-fill').style.width = pct + '%';
+  qs('#score-label').textContent = actions.length + ' actions';
+
+  renderResources();
+  renderEvents();
+  renderPosts();
+  renderPledges();
+  renderResults();
+}
+
+/* ------------------ Map ------------------ */
+let map, markersLayer;
+function initMap(){
+  if(map) return;
+  map = L.map('map', {attributionControl:false}).setView([20.5937,78.9629],5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+  renderMarkers();
+  map.on('click', e => {
+    // quick add action flow on click
+    const doAdd = confirm('Add an action here?');
+    if(!doAdd) return;
+    const title = prompt('Short title for your action (e.g. "Biked to work")');
+    if(!title) return alert('Cancelled');
+    const type = prompt('Action type (transport | energy | trees | waste)', 'transport') || 'transport';
+    const desc = prompt('Short description') || '';
+    const act = { id: uid('a'), user: session.email, userId: session.id, title, desc, type, lat: e.latlng.lat, lng: e.latlng.lng, ts: Date.now() };
+    actions.unshift(act); save(STORAGE.actions, actions); renderMarkers(); renderDashboard();
+    alert('Action logged!');
+  });
+
+  qs('#center-me').addEventListener('click', ()=> {
+    if(navigator.geolocation) navigator.geolocation.getCurrentPosition(pos => map.setView([pos.coords.latitude, pos.coords.longitude], 14), ()=>alert('Could not get location'));
+  });
+  qs('#filter-action').addEventListener('change', renderMarkers);
+}
+function renderMarkers(){
+  if(!markersLayer) return;
+  markersLayer.clearLayers();
+  const filter = qs('#filter-action').value;
+  const filtered = actions.filter(a => filter === 'all' || a.type === filter);
+  filtered.forEach(a => {
+    const marker = L.marker([a.lat, a.lng]).addTo(markersLayer);
+    const popup = `<strong>${escapeHtml(a.title)}</strong><br>${escapeHtml(a.desc || '')}<br><em>${escapeHtml(a.type)}</em><br><small>${new Date(a.ts).toLocaleString()}</small><br><div style="margin-top:6px"><button onclick="viewAction('${a.id}')" style="padding:6px;border-radius:6px;border:none;cursor:pointer;background:linear-gradient(90deg,var(--accent2),var(--accent1));color:#022">View</button></div>`;
+    marker.bindPopup(popup);
+  });
+  qs('#nearby-list').innerHTML = (filtered.slice(0,6).map(a => `<div style="padding:8px;border-radius:8px;background:rgba(255,255,255,0.01);margin-bottom:6px"><strong>${escapeHtml(a.title)}</strong> — ${escapeHtml(a.type)}</div>`).join('')) || '<div class="muted">No actions yet</div>';
+  qs('#stat-count').textContent = actions.length;
+  qs('#res-actions').textContent = actions.length;
+}
+function viewAction(id){
+  const a = actions.find(x => x.id === id);
+  if(!a) return alert('Action not found');
+  alert(`${a.title}\n\n${a.desc}\n\nType: ${a.type}\nBy: ${a.user}\nAt: ${new Date(a.ts).toLocaleString()}`);
+}
+
+/* ------------------ Add action button (manual) ------------------ */
+qs('#add-action').addEventListener('click', ()=>{
+  if(!session) return alert('Login first');
+  const title = prompt('Short title for your action (e.g. "Biked to work")');
+  if(!title) return;
+  const type = prompt('Action type (transport | energy | trees | waste)', 'transport') || 'transport';
+  const desc = prompt('A short description') || '';
+  if(confirm('Use your current location?')){
+    if(navigator.geolocation) navigator.geolocation.getCurrentPosition(pos => {
+      const act = { id: uid('a'), user: session.email, userId: session.id, title, desc, type, lat: pos.coords.latitude, lng: pos.coords.longitude, ts: Date.now() };
+      actions.unshift(act); save(STORAGE.actions, actions); renderMarkers(); renderDashboard(); alert('Action logged!');
+    }, ()=>alert('Could not get location'));
+  } else {
+    const lat = parseFloat(prompt('Latitude'));
+    const lng = parseFloat(prompt('Longitude'));
+    if(!lat || !lng) return alert('Invalid coordinates');
+    const act = { id: uid('a'), user: session.email, userId: session.id, title, desc, type, lat, lng, ts: Date.now() };
+    actions.unshift(act); save(STORAGE.actions, actions); renderMarkers(); renderDashboard(); alert('Action logged!');
+  }
+});
+
+/* ------------------ Forum ------------------ */
+qs('#new-post-btn').addEventListener('click', ()=> { qs('#new-post-area').style.display = 'block'; qs('#post-title').focus(); });
+qs('#cancel-post').addEventListener('click', ()=> { qs('#new-post-area').style.display = 'none'; qs('#post-title').value=''; qs('#post-body').value=''; });
+qs('#publish-post').addEventListener('click', ()=> {
+  const t = qs('#post-title').value.trim(), b = qs('#post-body').value.trim();
+  if(!t || !b) return alert('Please enter title and body');
+  const p = { id: uid('p'), title: t, body: b, author: session.name, userId: session.id, ts: Date.now() };
+  posts.unshift(p); save(STORAGE.posts, posts); qs('#new-post-area').style.display = 'none'; qs('#post-title').value=''; qs('#post-body').value=''; renderPosts();
+});
+function renderPosts(){
+  const container = qs('#posts'); container.innerHTML = '';
+  if(posts.length === 0) { container.innerHTML = '<div class="muted">No posts yet — be the first to share!</div>'; return; }
+  posts.forEach(p => {
+    const el = document.createElement('div'); el.className = 'post';
+    el.innerHTML = `<h4 style="margin:0">${escapeHtml(p.title)}</h4><p style="margin:8px 0 0;color:var(--muted)">${escapeHtml(p.body)}</p><div style="margin-top:8px;color:var(--muted);font-size:12px">By ${escapeHtml(p.author)} • ${new Date(p.ts).toLocaleString()}</div>`;
+    container.appendChild(el);
+  });
+}
+
+/* ------------------ Resources & Events ------------------ */
+function renderResources(){
+  const el = qs('#resources-list'); el.innerHTML = '';
+  resources.forEach(r => {
+    const d = document.createElement('div'); d.className='resource';
+    d.innerHTML = `<div style="width:10px;height:48px;border-radius:8px;background:linear-gradient(180deg,var(--accent2),var(--accent1))"></div>
+                   <div><strong>${escapeHtml(r.title)}</strong><div style="color:var(--muted);font-size:13px;margin-top:6px">${escapeHtml(r.desc)}</div></div>`;
+    el.appendChild(d);
+  });
+}
+function renderEvents(){
+  const el = qs('#events-list'); el.innerHTML = '';
+  events.forEach(ev => {
+    const d = document.createElement('div'); d.className='resource';
+    d.innerHTML = `<div style="width:6px;height:46px;border-radius:6px;background:linear-gradient(180deg,var(--accent3),var(--accent1))"></div>
+                   <div><strong>${escapeHtml(ev.title)}</strong>
+                   <div style="color:var(--muted);font-size:13px;margin-top:6px">${escapeHtml(ev.date)} • ${escapeHtml(ev.place)}<br>${escapeHtml(ev.desc)}</div></div>`;
+    el.appendChild(d);
+  });
+}
+
+/* ------------------ Pledges ------------------ */
+qs('#pledge-transport').addEventListener('click', ()=> addPledge('transport'));
+qs('#pledge-energy').addEventListener('click', ()=> addPledge('energy'));
+qs('#pledge-trees').addEventListener('click', ()=> addPledge('trees'));
+
+function addPledge(type){
+  if(!session) return alert('Login first');
+  pledges.unshift({ id: uid('pl'), user: session.email, userId: session.id, type, ts: Date.now() });
+  save(STORAGE.pledges, pledges); renderPledges(); renderDashboard();
+  alert('Thanks for pledging!');
+}
+function renderPledges(){
+  qs('#pledge-count').textContent = pledges.length;
+  qs('#stat-pledges').textContent = pledges.length;
+}
+
+/* ------------------ Results & Charts ------------------ */
+let chartActions;
+function renderResults(){
+  qs('#res-actions').textContent = actions.length;
+  const uniqueUsers = new Set(actions.map(a => a.userId)).size;
+  qs('#res-users').textContent = uniqueUsers;
+  // actions by type
+  const types = ['transport','energy','trees','waste'];
+  const counts = types.map(t => actions.filter(a => a.type === t).length);
+  const ctx = qs('#chart-actions').getContext('2d');
+  if(chartActions) chartActions.destroy();
+  chartActions = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Transport','Energy','Trees','Waste'],
+      datasets: [{ data: counts, borderWidth:0, hoverOffset:8 }]
+    },
+    options: { plugins:{legend:{position:'bottom',labels:{color:'#e8fbf6'}}} }
+  });
+
+  // top actions
+  const top = actions.slice(0,6).map(a => `<div style="padding:8px;border-radius:8px;background:rgba(255,255,255,0.01);margin-bottom:6px"><strong>${escapeHtml(a.title)}</strong><div class="muted" style="font-size:12px">${escapeHtml(a.type)} • ${new Date(a.ts).toLocaleDateString()}</div></div>`).join('');
+  qs('#top-actions').innerHTML = top || '<div class="muted">No actions yet</div>';
+
+  // pledge breakdown
+  const pb = ['transport','energy','trees'].map(t => `${t}: ${pledges.filter(p => p.type === t).length}`).join('<br>');
+  qs('#pledge-breakdown').innerHTML = pb || '<div class="muted">No pledges yet</div>';
+
+  // printable summary
+  qs('#print-summary').innerHTML = `Total actions: ${actions.length}<br>Unique contributors: ${uniqueUsers}<br>Total pledges: ${pledges.length}<br>Top action types: ${types.map((t,i)=>`${t} (${counts[i]})`).join(', ')}`;
+}
+qs('#print-btn').addEventListener('click', ()=> window.print());
+
+/* ------------------ Navigation between views ------------------ */
+qsa('nav .nav-item').forEach(n => n.addEventListener('click', e => {
+  qsa('nav .nav-item').forEach(x => x.classList.remove('active'));
+  e.currentTarget.classList.add('active');
+  const view = e.currentTarget.getAttribute('data-view');
+  qsa('.view').forEach(v => v.style.display = 'none');
+  qs('#' + view).style.display = 'block';
+  // lazy init
+  if(view === 'view-map') setTimeout(()=>{ if(map) map.invalidateSize(); }, 300);
+  if(view === 'view-results') renderResults();
+}));
+
+/* ------------------ bootstrapping and initial render ------------------ */
+function boot(){
+  renderTopControls();
+  if(session) {
+    location.hash = 'dashboard';
+    setTimeout(()=>{ initMap(); }, 350);
+  } else {
+    location.hash = 'auth';
+  }
+  renderDashboard();
+  renderMarkers();
+}
+boot();
+
+/* ------------------ Keep data in sync if changed in other tabs ------------------ */
+window.addEventListener('storage', () => {
+  users = load(STORAGE.users, []);
+  session = load(STORAGE.session, null);
+  actions = load(STORAGE.actions, []);
+  posts = load(STORAGE.posts, []);
+  pledges = load(STORAGE.pledges, []);
+  resources = load(STORAGE.resources, []);
+  events = load(STORAGE.events, []);
+  renderDashboard();
+  renderMarkers();
+  renderPosts();
+});
+
+/* ------------------ Small extra UX touches ------------------ */
+// keyboard: P opens pledge highlight
+document.addEventListener('keydown', e => {
+  if(e.key.toLowerCase() === 'p' && qs('#page-dashboard').classList.contains('active')){
+    qs('#pledge-transport').classList.add('pulse');
+    setTimeout(()=> qs('#pledge-transport').classList.remove('pulse'), 900);
+  }
+});
+
+// expose viewAction to global (for popup button)
+window.viewAction = viewAction;
+
+</script>
+
+</body>
+</html>
